@@ -1,0 +1,38 @@
+version: '3.9'
+
+services:
+  # ── PostgreSQL (local dev only — use Supabase in production) ──────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: chatsphere_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chatsphere
+      POSTGRES_USER: chatsphere
+      POSTGRES_PASSWORD: chatsphere_dev_password
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chatsphere']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis (local dev only — use Upstash in production) ───────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: chatsphere_redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres_data:

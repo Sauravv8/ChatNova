@@ -1,0 +1,377 @@
+// This is the single source of truth for the ChatSphere database schema.
+// Architecture rule: Never write raw SQL — Prisma parameterized queries only.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ONLINE
+  OFFLINE
+  AWAY
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+  CHANNEL
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  AUDIO
+  FILE
+  GIF
+  SYSTEM
+}
+
+enum NotificationType {
+  NEW_MESSAGE
+  MENTION
+  REACTION
+  GROUP_INVITE
+  FRIEND_REQUEST
+  SYSTEM
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  INAPPROPRIATE_CONTENT
+  FAKE_ACCOUNT
+  OTHER
+}
+
+enum AuditAction {
+  USER_LOGIN
+  USER_LOGOUT
+  USER_REGISTER
+  PASSWORD_CHANGED
+  TWO_FA_ENABLED
+  TWO_FA_DISABLED
+  USER_BANNED
+  USER_UNBANNED
+  MESSAGE_DELETED
+  GROUP_CREATED
+  MEMBER_REMOVED
+}
+
+// ─── User & Auth ─────────────────────────────────────────────────────────────
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  username     String     @unique
+  displayName  String
+  passwordHash String?    // null for OAuth-only accounts
+  role         UserRole   @default(USER)
+  status       UserStatus @default(OFFLINE)
+  lastSeen     DateTime?
+  isVerified   Boolean    @default(false)
+  isBanned     Boolean    @default(false)
+  bannedAt     DateTime?
+  bannedReason String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // Relations
+  profile             Profile?
+  sessions            Session[]
+  devices             Device[]
+  preferences         UserPreference?
+  twoFA               TwoFAConfig?
+  sentMessages        Message[]              @relation("SentMessages")
+  conversationMembers ConversationMember[]
+  notifications       Notification[]
+  reactions           MessageReaction[]
+  reports             Report[]               @relation("Reporter")
+  reportedBy          Report[]               @relation("Reported")
+  blockedUsers        BlockedUser[]          @relation("Blocker")
+  blockedByUsers      BlockedUser[]          @relation("Blocked")
+  auditLogs           AuditLog[]
+  oauthAccounts       OAuthAccount[]
+
+  @@index([email])
+  @@index([username])
+  @@map("users")
+}
+
+model Profile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  avatarUrl String?
+  bio       String?  @db.VarChar(200)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model TwoFAConfig {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  secret       String   // TOTP secret (encrypted at rest)
+  isEnabled    Boolean  @default(false)
+  backupCodes  String[] // Hashed backup codes (10 single-use codes)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("two_fa_configs")
+}
+
+model OAuthAccount {
+  id         String   @id @default(cuid())
+  userId     String
+  provider   String   // 'google', 'github', etc.
+  providerId String
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerId])
+  @@map("oauth_accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  refreshToken String   @unique
+  expiresAt    DateTime
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([refreshToken])
+  @@map("sessions")
+}
+
+model Device {
+  id        String   @id @default(cuid())
+  userId    String
+  pushToken String?  // VAPID push subscription JSON
+  platform  String?  // 'web', 'android', 'ios'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("devices")
+}
+
+model UserPreference {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  theme            String   @default("system") // 'light' | 'dark' | 'amoled'
+  accentColor      String   @default("#25D366")
+  fontSize         Int      @default(14)
+  notificationsOn  Boolean  @default(true)
+  soundEnabled     Boolean  @default(true)
+  readReceipts     Boolean  @default(true)
+  onlineStatus     Boolean  @default(true) // Show online status to others
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+// ─── Conversations ───────────────────────────────────────────────────────────
+
+model Conversation {
+  id            String           @id @default(cuid())
+  type          ConversationType @default(DIRECT)
+  name          String?          // null for DIRECT conversations
+  description   String?
+  avatarUrl     String?
+  lastMessageId String?          @unique
+  createdBy     String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  // Relations
+  members     ConversationMember[]
+  messages    Message[]
+  lastMessage Message?             @relation("LastMessage", fields: [lastMessageId], references: [id])
+
+  @@index([updatedAt])
+  @@map("conversations")
+}
+
+model ConversationMember {
+  id             String     @id @default(cuid())
+  conversationId String
+  userId         String
+  role           MemberRole @default(MEMBER)
+  joinedAt       DateTime   @default(now())
+  lastReadAt     DateTime?  // For unread count calculation
+  isMuted        Boolean    @default(false)
+  mutedUntil     DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_members")
+}
+
+// ─── Messages ────────────────────────────────────────────────────────────────
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  senderId       String
+  // Content is AES-256-GCM encrypted before DB write (architecture rule #7)
+  content        String?     @db.Text
+  contentIv      String?     // Initialization vector for AES-256-GCM
+  contentTag     String?     // Auth tag for AES-256-GCM
+  type           MessageType @default(TEXT)
+  replyToId      String?     // Self-referential FK for threaded replies
+  isEdited       Boolean     @default(false)
+  editedAt       DateTime?
+  deletedAt      DateTime?   // Soft delete — null means not deleted
+  deliveredAt    DateTime?
+  readAt         DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  // Relations
+  conversation          Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender                User                @relation("SentMessages", fields: [senderId], references: [id])
+  replyTo               Message?            @relation("Replies", fields: [replyToId], references: [id])
+  replies               Message[]           @relation("Replies")
+  attachments           MessageAttachment[]
+  reactions             MessageReaction[]
+  lastMessageOfConv     Conversation?       @relation("LastMessage")
+
+  @@index([conversationId, createdAt]) // Cursor-based pagination index
+  @@index([senderId])
+  @@map("messages")
+}
+
+model MessageAttachment {
+  id         String   @id @default(cuid())
+  messageId  String
+  url        String   // Cloudinary URL — never store binaries in Postgres
+  publicId   String   // Cloudinary public ID for deletion
+  filename   String
+  mimeType   String
+  size       Int
+  width      Int?
+  height     Int?
+  duration   Int?     // For audio/video in seconds
+  createdAt  DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@map("message_attachments")
+}
+
+model MessageReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String   @db.VarChar(8)
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji]) // One emoji per user per message
+  @@map("message_reactions")
+}
+
+// ─── Notifications ───────────────────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?            // Extra payload (messageId, conversationId, etc.)
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+// ─── Safety & Moderation ─────────────────────────────────────────────────────
+
+model Report {
+  id           String       @id @default(cuid())
+  reporterId   String
+  reportedId   String
+  reason       ReportReason
+  description  String?      @db.VarChar(500)
+  isResolved   Boolean      @default(false)
+  resolvedAt   DateTime?
+  resolvedBy   String?
+  createdAt    DateTime     @default(now())
+
+  reporter User @relation("Reporter", fields: [reporterId], references: [id])
+  reported User @relation("Reported", fields: [reportedId], references: [id])
+
+  @@map("reports")
+}
+
+model BlockedUser {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@map("blocked_users")
+}
+
+model AuditLog {
+  id        String      @id @default(cuid())
+  userId    String
+  action    AuditAction
+  metadata  Json?       // IP, userAgent, entityId, etc.
+  createdAt DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
