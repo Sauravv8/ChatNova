@@ -3,20 +3,14 @@ import { type ZodSchema, ZodError } from 'zod';
 
 type ValidationTarget = 'body' | 'query' | 'params';
 
-/**
- * Zod validation middleware factory.
- * Architecture rule: Every API endpoint must validate with Zod.
- */
 export function validate(schema: ZodSchema, target: ValidationTarget = 'body') {
   return (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const parsed = schema.parse(req[target]);
-
-      // Replace the raw input with the parsed (coerced + stripped) output
-      if (target === 'body') req.body = parsed;
-      else if (target === 'query') (req as Record<string, unknown>).query = parsed;
-      else if (target === 'params') (req as Record<string, unknown>).params = parsed;
-
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
+      const raw = (req as any)[target] as unknown;
+      const parsed = schema.parse(raw) as unknown;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
+      (req as any)[target] = parsed;
       next();
     } catch (err) {
       if (err instanceof ZodError) {

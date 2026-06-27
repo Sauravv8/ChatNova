@@ -5,15 +5,16 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
+import passport from 'passport';
 import { createSocketServer } from './socket/index.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 import { generalRateLimit } from './middlewares/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import healthRouter from './routes/health.js';
-// Phase 1+ routes will be added here:
-// import authRouter from './routes/auth.js';
-// import usersRouter from './routes/users.js';
+import authRouter from './routes/auth.js';
+import usersRouter from './routes/users.js';
+// Phase 2+ routes:
 // import conversationsRouter from './routes/conversations.js';
 // import messagesRouter from './routes/messages.js';
 
@@ -61,11 +62,14 @@ app.use(
 // ── General Rate Limiting ────────────────────────────────────────────────────
 app.use('/api', generalRateLimit);
 
+// ── Passport (session:false — JWT only) ──────────────────────────────────────
+app.use(passport.initialize());
+
 // ── Routes ───────────────────────────────────────────────────────────────────
 app.use('/', healthRouter);
-// Phase 1+ routes registered here:
-// app.use('/api/auth', authRouter);
-// app.use('/api/users', usersRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/users', usersRouter);
+// Phase 2+ routes:
 // app.use('/api/conversations', conversationsRouter);
 // app.use('/api/messages', messagesRouter);
 
