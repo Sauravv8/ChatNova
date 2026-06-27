@@ -9,6 +9,7 @@ import './styles/globals.css';
 const ChatPage = React.lazy(() => import('./pages/ChatPage'));
 const LoginPage = React.lazy(() => import('./pages/LoginPage'));
 const RegisterPage = React.lazy(() => import('./pages/RegisterPage'));
+const SecurityPage = React.lazy(() => import('./pages/SecurityPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -105,6 +106,14 @@ export default function App(): React.ReactElement {
                 <PublicRoute>
                   <RegisterPage />
                 </PublicRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SecurityPage />
+                </ProtectedRoute>
               }
             />
             <Route path="*" element={<Navigate to="/" replace />} />

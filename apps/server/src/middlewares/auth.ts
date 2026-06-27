@@ -9,14 +9,6 @@ export interface JwtPayload {
   exp: number;
 }
 
-// Augment Express Request to include authenticated user
-declare global {
-  namespace Express {
-    interface Request {
-      user?: JwtPayload;
-    }
-  }
-}
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;

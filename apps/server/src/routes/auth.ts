@@ -1,3 +1,4 @@
+import type { Router as ExpressRouter } from 'express';
 import { Router } from 'express';
 import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
@@ -7,7 +8,7 @@ import { requireAuth } from '../middlewares/auth.js';
 import { authRateLimit } from '../middlewares/rateLimit.js';
 import { RegisterSchema, LoginSchema, TwoFAVerifySchema } from '@chatsphere/shared';
 
-const router = Router();
+const router: ExpressRouter = Router();
 
 // ── Google OAuth Strategy ─────────────────────────────────────────────────────
 if (process.env['GOOGLE_CLIENT_ID'] && process.env['GOOGLE_CLIENT_SECRET']) {
@@ -18,7 +19,8 @@ if (process.env['GOOGLE_CLIENT_ID'] && process.env['GOOGLE_CLIENT_SECRET']) {
         clientSecret: process.env['GOOGLE_CLIENT_SECRET'],
         callbackURL: `${process.env['SERVER_URL'] ?? 'http://localhost:4000'}/api/auth/google/callback`,
       },
-      (accessToken, refreshToken, profile, done) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (_accessToken: string, _refreshToken: string, profile: any, done: (err: null, user: any) => void) => {
         done(null, profile);
       },
     ),

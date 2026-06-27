@@ -44,7 +44,8 @@ export async function updateProfile(userId: string, data: Prisma.ProfileUpdateIn
   return prisma.profile.upsert({
     where: { userId },
     update: data,
-    create: { userId, ...(data as Prisma.ProfileCreateInput) },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    create: { userId, ...(data as any) },
   });
 }
 

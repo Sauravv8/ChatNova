@@ -1,5 +1,4 @@
 import bcrypt from 'bcryptjs';
-import crypto from 'crypto';
 import { logger } from '../lib/logger.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken, ACCESS_EXPIRES_IN } from '../lib/jwt.js';
 import {
@@ -11,29 +10,13 @@ import {
 } from '../lib/twoFactor.js';
 import * as userRepo from '../repositories/userRepository.js';
 import * as sessionRepo from '../repositories/sessionRepository.js';
-import type { RegisterInput, LoginInput } from '@chatsphere/shared';
+import type { RegisterInput, LoginInput, SafeUser, AuthResult } from '@chatsphere/shared';
 
 const BCRYPT_ROUNDS = 12;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export interface AuthResult {
-  accessToken: string;
-  expiresIn: number;
-  refreshToken: string;
-  user: SafeUser;
-}
-
-export interface SafeUser {
-  id: string;
-  email: string;
-  username: string;
-  displayName: string;
-  avatarUrl: string | null;
-  role: string;
-  isVerified: boolean;
-  twoFAEnabled: boolean;
-}
+export type { SafeUser, AuthResult };
 
 function toSafeUser(
   user: Awaited<ReturnType<typeof userRepo.findUserById>>,

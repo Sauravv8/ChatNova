@@ -1,6 +1,9 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { useAuthStore } from '../store/authStore';
 
 export default function ChatPage(): React.ReactElement {
+  const user = useAuthStore((s) => s.user);
   return (
     <div style={{ display: 'flex', height: '100dvh', background: 'var(--bg-app)' }}>
       {/* Sidebar */}
@@ -34,15 +37,23 @@ export default function ChatPage(): React.ReactElement {
           >
             ChatSphere
           </h1>
-          <span
-            style={{
-              fontSize: 'var(--font-size-xs)',
-              color: 'var(--accent)',
-              fontWeight: 500,
-            }}
-          >
-            ● Online
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+            <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--accent)', fontWeight: 500 }}>● Online</span>
+            <Link
+              id="sidebar-settings-btn"
+              to="/settings"
+              title="Account Settings"
+              style={{
+                width: 36, height: 36, borderRadius: '50%',
+                background: 'var(--accent)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontWeight: 700, fontSize: 14,
+                textDecoration: 'none', flexShrink: 0,
+              }}
+            >
+              {user?.displayName?.[0]?.toUpperCase() ?? '?'}
+            </Link>
+          </div>
         </header>
         <div
           style={{

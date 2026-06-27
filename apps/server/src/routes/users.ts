@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { Router as ExpressRouter } from 'express';
 import multer from 'multer';
 import * as userController from '../controllers/userController.js';
 import { validate } from '../middlewares/validate.js';
@@ -7,7 +8,7 @@ import { uploadRateLimit } from '../middlewares/rateLimit.js';
 import { UpdateProfileSchema, ChangePasswordSchema } from '@chatsphere/shared';
 import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE } from '../lib/cloudinary.js';
 
-const router = Router();
+const router: ExpressRouter = Router();
 
 // ── Multer (memory storage — buffers go to Cloudinary, never disk) ────────────
 const upload = multer({

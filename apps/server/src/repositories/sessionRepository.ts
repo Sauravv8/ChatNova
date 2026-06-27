@@ -38,6 +38,8 @@ export async function writeAuditLog(
   action: string,
   metadata?: Record<string, unknown>,
 ) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return prisma.auditLog.create({ data: { userId, action: action as any, metadata } });
+  return prisma.auditLog.create({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    data: { userId, action: action as any, metadata: (metadata ?? null) as any },
+  });
 }

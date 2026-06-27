@@ -152,7 +152,7 @@ export async function disable2FA(req: Request, res: Response): Promise<void> {
 // GET /api/auth/google/callback (called by Passport)
 export async function googleCallback(req: Request, res: Response): Promise<void> {
   try {
-    const profile = req.user as {
+    const profile = req.user as unknown as {
       id: string; emails: Array<{ value: string }>; displayName: string; photos: Array<{ value: string }>
     };
     const result = await authService.handleOAuthLogin(

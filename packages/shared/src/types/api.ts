@@ -45,3 +45,31 @@ export interface AuthTokens {
   accessToken: string;
   expiresIn: number;
 }
+
+// ─── Auth ────────────────────────────────────────────────────────────────────
+
+/** Safe user payload returned in auth responses — no sensitive fields */
+export interface SafeUser {
+  id: string;
+  email: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: string;
+  isVerified: boolean;
+  twoFAEnabled: boolean;
+}
+
+export interface AuthResult {
+  accessToken: string;
+  expiresIn: number;
+  refreshToken: string;
+  user: SafeUser;
+}
+
+export interface TwoFARequiredResponse {
+  requires2FA: true;
+  userId: string;
+}
+
+export type LoginResponse = AuthResult | TwoFARequiredResponse;

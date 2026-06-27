@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import type { Request, Response } from 'express';
+import type { Router as ExpressRouter, Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { redis } from '../lib/redis.js';
 import { metricsRegistry } from '../lib/metrics.js';
 import { requireAuth, requireAdmin } from '../middlewares/auth.js';
 
-const router = Router();
+const router: ExpressRouter = Router();
 
 /** GET /health — public health check for load balancers and uptime monitors */
 router.get('/health', async (_req: Request, res: Response): Promise<void> => {
