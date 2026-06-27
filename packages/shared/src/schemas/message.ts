@@ -1,15 +1,18 @@
 import { z } from 'zod';
 
+// IDs are Prisma CUIDs — use string validation, not uuid()
+const cuid = () => z.string().min(1);
+
 export const SendMessageSchema = z.object({
-  conversationId: z.string().uuid('Invalid conversation ID'),
+  conversationId: cuid(),
   content: z.string().min(1).max(4000, 'Message too long').optional(),
-  replyToId: z.string().uuid().optional(),
+  replyToId: cuid().optional(),
   type: z.enum(['TEXT', 'IMAGE', 'VIDEO', 'AUDIO', 'FILE', 'GIF']).default('TEXT'),
   attachmentUrl: z.string().url().optional(),
   attachmentMeta: z
     .object({
       filename: z.string(),
-      size: z.number().max(26_214_400, 'File exceeds 25MB limit'), // 25MB
+      size: z.number().max(26_214_400, 'File exceeds 25MB limit'),
       mimeType: z.string(),
       width: z.number().optional(),
       height: z.number().optional(),
@@ -19,28 +22,28 @@ export const SendMessageSchema = z.object({
 });
 
 export const EditMessageSchema = z.object({
-  messageId: z.string().uuid(),
+  messageId: cuid(),
   content: z.string().min(1).max(4000),
 });
 
 export const DeleteMessageSchema = z.object({
-  messageId: z.string().uuid(),
+  messageId: cuid(),
 });
 
 export const MarkReadSchema = z.object({
-  conversationId: z.string().uuid(),
-  messageId: z.string().uuid(),
+  conversationId: cuid(),
+  messageId: cuid(),
 });
 
 export const MessageCursorSchema = z.object({
-  conversationId: z.string().uuid(),
-  cursor: z.string().uuid().optional(),
+  conversationId: cuid(),
+  cursor: z.string().optional(),
   limit: z.coerce.number().min(1).max(50).default(30),
 });
 
 export const AddReactionSchema = z.object({
-  messageId: z.string().uuid(),
-  emoji: z.string().emoji().max(2),
+  messageId: cuid(),
+  emoji: z.string().max(8),
 });
 
 export type SendMessageInput = z.infer<typeof SendMessageSchema>;

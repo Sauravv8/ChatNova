@@ -53,6 +53,9 @@ router.post(
   userController.uploadAvatar,
 );
 
+// GET /api/users/search — must come before /:userId wildcard
+router.get('/search', requireAuth, userController.searchUsers);
+
 // GET /api/users/:userId — public profile
 router.get('/:userId', requireAuth, userController.getUserById);
 

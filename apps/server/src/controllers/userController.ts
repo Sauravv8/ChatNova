@@ -68,3 +68,19 @@ export async function getUserById(req: Request, res: Response): Promise<void> {
     throw err;
   }
 }
+
+// GET /api/users/search?q=
+export async function searchUsers(req: Request, res: Response): Promise<void> {
+  try {
+    const q = ((req.query as Record<string, string>)['q'] ?? '').trim();
+    if (!q || q.length < 2) {
+      res.json({ success: true, data: [] });
+      return;
+    }
+    const users = await userService.searchUsers(req.user!.userId, q);
+    res.json({ success: true, data: users });
+  } catch (err) {
+    if (err instanceof AuthError) { res.status(err.status).json({ success: false, error: { code: err.code, message: err.message } }); return; }
+    throw err;
+  }
+}

@@ -1,4 +1,5 @@
-import { uploadToCloudinary, deleteFromCloudinary } from '../lib/cloudinary.js';
+import { uploadToCloudinary } from '../lib/cloudinary.js';
+import { prisma } from '../lib/prisma.js';
 import * as userRepo from '../repositories/userRepository.js';
 import type { UpdateProfileInput, ChangePasswordInput } from '@chatsphere/shared';
 import { AuthError } from './authService.js';
@@ -105,4 +106,28 @@ export async function getUserById(targetUserId: string): Promise<PublicProfile> 
   const user = await userRepo.findUserById(targetUserId);
   if (!user) throw new AuthError('USER_NOT_FOUND', 'User not found', 404);
   return toPublicProfile(user);
+}
+
+export async function searchUsers(
+  requesterId: string,
+  query: string,
+): Promise<Pick<PublicProfile, 'id' | 'username' | 'displayName' | 'avatarUrl'>[]> {
+  const users = await prisma.user.findMany({
+    where: {
+      id: { not: requesterId },
+      isBanned: false,
+      OR: [
+        { username: { contains: query, mode: 'insensitive' } },
+        { displayName: { contains: query, mode: 'insensitive' } },
+      ],
+    },
+    select: { id: true, username: true, displayName: true, profile: { select: { avatarUrl: true } } },
+    take: 20,
+  });
+  return users.map((u) => ({
+    id: u.id,
+    username: u.username,
+    displayName: u.displayName,
+    avatarUrl: u.profile?.avatarUrl ?? null,
+  }));
 }

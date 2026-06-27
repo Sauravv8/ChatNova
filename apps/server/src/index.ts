@@ -14,9 +14,8 @@ import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import healthRouter from './routes/health.js';
 import authRouter from './routes/auth.js';
 import usersRouter from './routes/users.js';
-// Phase 2+ routes:
-// import conversationsRouter from './routes/conversations.js';
-// import messagesRouter from './routes/messages.js';
+import conversationsRouter from './routes/conversations.js';
+import messagesRouter from './routes/messages.js';
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -69,9 +68,8 @@ app.use(passport.initialize());
 app.use('/', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
-// Phase 2+ routes:
-// app.use('/api/conversations', conversationsRouter);
-// app.use('/api/messages', messagesRouter);
+app.use('/api/conversations', conversationsRouter);
+app.use('/api/messages', messagesRouter);
 
 // ── 404 + Error Handlers ─────────────────────────────────────────────────────
 app.use(notFoundHandler);

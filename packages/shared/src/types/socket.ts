@@ -37,6 +37,12 @@ export const SERVER_EVENTS = {
 
 // ─── Socket Payload Types ───────────────────────────────────────────────────
 
+export interface SocketSender {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
 export interface SocketMessage {
   id: string;
   conversationId: string;
@@ -44,8 +50,37 @@ export interface SocketMessage {
   content: string | null;
   type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'AUDIO' | 'FILE' | 'GIF';
   replyToId: string | null;
-  attachmentUrl: string | null;
+  isEdited: boolean;
+  deletedAt: string | null;
+  deliveredAt: string | null;
+  readAt: string | null;
   createdAt: string;
+  sender: SocketSender;
+}
+
+export interface MessageEditedEvent {
+  messageId: string;
+  conversationId: string;
+  content: string | null;
+  editedAt: string | null;
+}
+
+export interface MessageDeletedEvent {
+  messageId: string;
+  conversationId: string;
+  deletedAt: string | null;
+}
+
+export interface ReadReceiptEvent {
+  messageId: string;
+  conversationId: string;
+  readAt: string;
+}
+
+export interface DeliveredEvent {
+  messageId: string;
+  conversationId: string;
+  deliveredAt: string;
 }
 
 export interface SocketReaction {
