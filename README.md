@@ -1,4 +1,4 @@
-# ChatSphere
+# ChatNova
 
 > Production-ready real-time chat platform — 10,000+ messages/day, fully free-tier infrastructure.
 
