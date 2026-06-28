@@ -51,24 +51,24 @@ export function useMessages(conversationId: string | null) {
 
   // ── Helpers to mutate cache ──────────────────────────────────────────────
   const appendMessage = useCallback((msg: ChatMessage): void => {
-    qc.setQueryData<ReturnType<typeof query.data>>(['messages', msg.conversationId], (old) => {
+    type PageData = { messages: ChatMessage[]; nextCursor: string | null };
+    type QueryData = { pages: PageData[]; pageParams: unknown[] };
+    qc.setQueryData<QueryData>(['messages', msg.conversationId], (old) => {
       if (!old) return old;
-      // Avoid duplicates
       const allMsgs = old.pages.flatMap((p) => p.messages);
       if (allMsgs.some((m) => m.id === msg.id)) return old;
       const newPages = [...old.pages];
       const last = newPages[newPages.length - 1];
-      if (last) {
-        newPages[newPages.length - 1] = { ...last, messages: [...last.messages, msg] };
-      }
+      if (last) newPages[newPages.length - 1] = { ...last, messages: [...last.messages, msg] };
       return { ...old, pages: newPages };
     });
-    // Invalidate conversation list to refresh last message preview
     void qc.invalidateQueries({ queryKey: ['conversations'] });
   }, [qc]);
 
   const patchMessage = useCallback((conversationId: string, messageId: string, patch: Partial<ChatMessage>): void => {
-    qc.setQueryData<ReturnType<typeof query.data>>(['messages', conversationId], (old) => {
+    type PageData = { messages: ChatMessage[]; nextCursor: string | null };
+    type QueryData = { pages: PageData[]; pageParams: unknown[] };
+    qc.setQueryData<QueryData>(['messages', conversationId], (old) => {
       if (!old) return old;
       return {
         ...old,

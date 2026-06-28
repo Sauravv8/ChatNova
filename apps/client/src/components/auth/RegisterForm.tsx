@@ -170,7 +170,6 @@ function PasswordStrength({ password }: { password: string }): React.ReactElemen
   ];
   const score = checks.filter((c) => c.ok).length;
   const colors = ['#ef4444', '#f97316', '#eab308', '#22c55e'];
-  const labels = ['Weak', 'Fair', 'Good', 'Strong'];
 
   return (
     <div style={{ marginTop: 'var(--space-2)' }}>

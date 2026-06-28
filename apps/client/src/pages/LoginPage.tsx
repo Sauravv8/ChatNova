@@ -5,7 +5,7 @@ export default function LoginPage(): React.ReactElement {
   return (
     <div style={{ display: 'flex', minHeight: '100dvh', background: 'var(--bg-app)' }}>
       {/* Left panel — branding (hidden on mobile) */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--accent)', padding: 'var(--space-6)', '@media (max-width: 768px)': { display: 'none' } as React.CSSProperties }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--accent)', padding: 'var(--space-6)' }}>
         <div style={{ textAlign: 'center', color: '#fff' }}>
           <div style={{ fontSize: 72, marginBottom: 'var(--space-4)' }}>💬</div>
           <h1 style={{ fontSize: '2rem', fontWeight: 700, margin: 0 }}>ChatSphere</h1>

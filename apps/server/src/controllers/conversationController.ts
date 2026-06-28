@@ -34,7 +34,8 @@ export async function createConversation(req: Request, res: Response): Promise<v
 export async function getConversation(req: Request, res: Response): Promise<void> {
   try {
     const { userId } = req.user!;
-    const data = await conversationService.getConversationById(req.params['id'] ?? '', userId);
+    const params = req.params as Record<string, string>;
+    const data = await conversationService.getConversationById(params['id'] ?? '', userId);
     res.json({ success: true, data });
   } catch (err) { handleError(res, err); }
 }
