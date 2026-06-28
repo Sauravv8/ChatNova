@@ -1,20 +1,18 @@
 import { Redis } from 'ioredis';
 import { logger } from './logger.js';
 
-const redisUrl = process.env['UPSTASH_REDIS_URL'];
+// Prefer Upstash (production) → fallback to plain REDIS_URL (local Docker)
+const upstashUrl = process.env['UPSTASH_REDIS_URL'];
 const redisToken = process.env['UPSTASH_REDIS_TOKEN'];
+const localUrl = process.env['REDIS_URL'] ?? 'redis://localhost:6379';
 
-if (!redisUrl) {
-  throw new Error('UPSTASH_REDIS_URL environment variable is required');
-}
+const redisUrl = upstashUrl || localUrl;
 
-// Build connection options — Upstash requires TLS and token auth
-const connectionOptions = redisToken
-  ? {
-      tls: { rejectUnauthorized: false },
-      password: redisToken,
-    }
-  : {};
+// Upstash requires TLS + token; plain Redis needs neither
+const connectionOptions =
+  upstashUrl && redisToken
+    ? { tls: { rejectUnauthorized: false }, password: redisToken }
+    : {};
 
 export const redis = new Redis(redisUrl, {
   ...connectionOptions,
@@ -24,8 +22,7 @@ export const redis = new Redis(redisUrl, {
       logger.error('Redis max retries reached, giving up');
       return null;
     }
-    const delay = Math.min(times * 500, 3000);
-    return delay;
+    return Math.min(times * 500, 3000);
   },
   lazyConnect: false,
 });
