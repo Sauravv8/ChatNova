@@ -4,9 +4,11 @@ import {
   SERVER_EVENTS,
   SendMessageSchema,
   EditMessageSchema,
+  AddReactionSchema,
 } from '@chatsphere/shared';
 import * as messageService from '../../services/messageService.js';
 import * as messageRepo from '../../repositories/messageRepository.js';
+import * as reactionRepo from '../../repositories/reactionRepository.js';
 import { logger } from '../../lib/logger.js';
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -120,6 +122,52 @@ export function registerMessageHandlers(io: SocketIOServer, socket: Socket): voi
       }
     } catch (err) {
       logger.warn('markAsDelivered failed', { userId, error: err });
+    }
+  });
+
+  // ── addReaction ───────────────────────────────────────────────────────────
+  socket.on(CLIENT_EVENTS.ADD_REACTION, async (payload: unknown) => {
+    try {
+      const input = AddReactionSchema.parse(payload);
+      const msg = await messageRepo.findMessageById(input.messageId);
+      if (!msg) { emitError(socket, 'MSG_NOT_FOUND', 'Message not found'); return; }
+
+      await reactionRepo.addReaction(input.messageId, userId, input.emoji);
+      const reactions = await reactionRepo.getReactionsForMessage(input.messageId);
+
+      io.to(`room:${msg.conversationId}`).emit(SERVER_EVENTS.REACTION_ADDED, {
+        messageId: input.messageId,
+        conversationId: msg.conversationId,
+        userId,
+        emoji: input.emoji,
+        reactions,
+      });
+    } catch (err) {
+      logger.warn('addReaction failed', { userId, error: err });
+      emitError(socket, 'REACTION_FAILED', 'Failed to add reaction');
+    }
+  });
+
+  // ── removeReaction ────────────────────────────────────────────────────────
+  socket.on(CLIENT_EVENTS.REMOVE_REACTION, async (payload: unknown) => {
+    try {
+      const input = AddReactionSchema.parse(payload); // same shape
+      const msg = await messageRepo.findMessageById(input.messageId);
+      if (!msg) { emitError(socket, 'MSG_NOT_FOUND', 'Message not found'); return; }
+
+      await reactionRepo.removeReaction(input.messageId, userId, input.emoji);
+      const reactions = await reactionRepo.getReactionsForMessage(input.messageId);
+
+      io.to(`room:${msg.conversationId}`).emit(SERVER_EVENTS.REACTION_REMOVED, {
+        messageId: input.messageId,
+        conversationId: msg.conversationId,
+        userId,
+        emoji: input.emoji,
+        reactions,
+      });
+    } catch (err) {
+      logger.warn('removeReaction failed', { userId, error: err });
+      emitError(socket, 'REACTION_FAILED', 'Failed to remove reaction');
     }
   });
 }

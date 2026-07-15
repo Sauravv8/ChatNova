@@ -1,9 +1,9 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/apiClient';
 import { useSocket } from './useSocket';
 import { SERVER_EVENTS, CLIENT_EVENTS } from '@chatsphere/shared';
-import type { SocketMessage, MessageEditedEvent, MessageDeletedEvent, ReadReceiptEvent, DeliveredEvent } from '@chatsphere/shared';
+import type { SocketMessage, MessageEditedEvent, MessageDeletedEvent, ReadReceiptEvent, DeliveredEvent, ReactionAddedEvent, ReactionRemovedEvent, ReactionSummary } from '@chatsphere/shared';
 import { useAuthStore } from '../store/authStore';
 import { useChatStore } from '../store/chatStore';
 
@@ -34,6 +34,9 @@ export function useMessages(conversationId: string | null) {
   const currentUserId = useAuthStore((s) => s.user?.id);
   const setTypingUser = useChatStore((s) => s.setTypingUser);
   const clearTypingUser = useChatStore((s) => s.clearTypingUser);
+
+  // Reactions state: messageId → ReactionSummary[]
+  const [reactionsMap, setReactionsMap] = useState<Record<string, ReactionSummary[]>>({});
 
   // ── Infinite query (cursor-based) ────────────────────────────────────────
   const query = useInfiniteQuery({
@@ -127,6 +130,16 @@ export function useMessages(conversationId: string | null) {
     socket.on(SERVER_EVENTS.USER_TYPING, onUserTyping);
     socket.on(SERVER_EVENTS.USER_STOPPED_TYPING, onStopTyping);
 
+    // Reaction events
+    const onReactionAdded = (ev: ReactionAddedEvent): void => {
+      setReactionsMap((prev) => ({ ...prev, [ev.messageId]: ev.reactions }));
+    };
+    const onReactionRemoved = (ev: ReactionRemovedEvent): void => {
+      setReactionsMap((prev) => ({ ...prev, [ev.messageId]: ev.reactions }));
+    };
+    socket.on(SERVER_EVENTS.REACTION_ADDED, onReactionAdded);
+    socket.on(SERVER_EVENTS.REACTION_REMOVED, onReactionRemoved);
+
     return () => {
       socket.emit(CLIENT_EVENTS.LEAVE_ROOM, conversationId);
       socket.off(SERVER_EVENTS.NEW_MESSAGE, onNewMessage);
@@ -136,6 +149,8 @@ export function useMessages(conversationId: string | null) {
       socket.off(SERVER_EVENTS.MESSAGE_DELIVERED, onMessageDelivered);
       socket.off(SERVER_EVENTS.USER_TYPING, onUserTyping);
       socket.off(SERVER_EVENTS.USER_STOPPED_TYPING, onStopTyping);
+      socket.off(SERVER_EVENTS.REACTION_ADDED, onReactionAdded);
+      socket.off(SERVER_EVENTS.REACTION_REMOVED, onReactionRemoved);
     };
   }, [socket, conversationId, currentUserId, appendMessage, patchMessage, setTypingUser, clearTypingUser]);
 
@@ -160,8 +175,20 @@ export function useMessages(conversationId: string | null) {
     socket.emit(CLIENT_EVENTS.MARK_AS_READ, { conversationId, messageId });
   }, [socket, conversationId]);
 
+  const toggleReaction = useCallback((messageId: string, emoji: string): void => {
+    if (!socket || !currentUserId) return;
+    // Check if user already reacted with this emoji
+    const existing = reactionsMap[messageId] ?? [];
+    const alreadyReacted = existing.some((r) => r.emoji === emoji && r.userIds.includes(currentUserId));
+    if (alreadyReacted) {
+      socket.emit(CLIENT_EVENTS.REMOVE_REACTION, { messageId, emoji });
+    } else {
+      socket.emit(CLIENT_EVENTS.ADD_REACTION, { messageId, emoji });
+    }
+  }, [socket, currentUserId, reactionsMap]);
+
   // Flatten pages (newest-first from API, display oldest-first)
   const messages = (query.data?.pages ?? []).flatMap((p) => p.messages).slice().reverse();
 
-  return { messages, query, sendMessage, editMessage, deleteMessage, markAsRead };
+  return { messages, query, sendMessage, editMessage, deleteMessage, markAsRead, toggleReaction, reactionsMap };
 }

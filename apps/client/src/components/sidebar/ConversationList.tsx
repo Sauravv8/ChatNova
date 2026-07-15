@@ -133,17 +133,21 @@ interface ConversationListProps {
 export default function ConversationList({ activeId, onSelect }: ConversationListProps): React.ReactElement {
   const { data: conversations = [], isLoading } = useConversationList();
   const [showNewChat, setShowNewChat] = useState(false);
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
   const navigate = useNavigate();
+
+  // Lazy import for CreateGroupDialog
+  const CreateGroupDialog = React.lazy(() => import('./CreateGroupDialog'));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Search bar */}
-      <div style={{ padding: 'var(--space-3) var(--space-4)' }}>
+      {/* Search + action buttons */}
+      <div style={{ padding: 'var(--space-3) var(--space-4)', display: 'flex', gap: 'var(--space-2)' }}>
         <button
           id="new-chat-btn"
           onClick={() => setShowNewChat(true)}
           style={{
-            width: '100%', display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
+            flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
             padding: '9px var(--space-3)', background: 'var(--bg-message-input)',
             border: '1px solid var(--border)', borderRadius: 'var(--radius-full)',
             color: 'var(--text-muted)', fontSize: 'var(--font-size-sm)', cursor: 'pointer',
@@ -151,6 +155,19 @@ export default function ConversationList({ activeId, onSelect }: ConversationLis
         >
           <span>🔍</span> <span>Search or start new chat</span>
         </button>
+        <button
+          id="new-group-btn"
+          onClick={() => setShowCreateGroup(true)}
+          title="Create group"
+          style={{
+            padding: '9px 12px', background: 'var(--bg-message-input)',
+            border: '1px solid var(--border)', borderRadius: 'var(--radius-full)',
+            color: 'var(--text-muted)', fontSize: 16, cursor: 'pointer',
+            transition: 'color var(--transition-fast)',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent)')}
+          onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
+        >👥</button>
       </div>
 
       {/* Conversation list */}
@@ -190,6 +207,12 @@ export default function ConversationList({ activeId, onSelect }: ConversationLis
           onClose={() => setShowNewChat(false)}
           onSelect={(id) => { navigate(`/chat/${id}`); }}
         />
+      )}
+
+      {showCreateGroup && (
+        <React.Suspense fallback={null}>
+          <CreateGroupDialog onClose={() => setShowCreateGroup(false)} />
+        </React.Suspense>
       )}
     </div>
   );

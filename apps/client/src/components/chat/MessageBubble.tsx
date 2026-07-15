@@ -1,6 +1,9 @@
 import React, { useState, useRef } from 'react';
 import type { ChatMessage } from '../../hooks/useMessages';
 import { useAuthStore } from '../../store/authStore';
+import type { ReactionSummary } from '@chatsphere/shared';
+import ReactionBar from './ReactionBar';
+import ReactionPicker from './ReactionPicker';
 
 // ─── Read receipt icon ────────────────────────────────────────────────────────
 
@@ -67,14 +70,17 @@ interface MessageBubbleProps {
   onEdit: (id: string, content: string) => void;
   onDelete: (id: string) => void;
   onReply: (msg: ChatMessage) => void;
+  reactions?: ReactionSummary[];
+  onReact?: (messageId: string, emoji: string) => void;
 }
 
-export default function MessageBubble({ message, previousMessage, onEdit, onDelete, onReply }: MessageBubbleProps): React.ReactElement {
+export default function MessageBubble({ message, previousMessage, onEdit, onDelete, onReply, reactions = [], onReact }: MessageBubbleProps): React.ReactElement {
   const currentUserId = useAuthStore((s) => s.user?.id);
   const isMine = message.senderId === currentUserId;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [editContent, setEditContent] = useState(message.content ?? '');
+  const [showReactionPicker, setShowReactionPicker] = useState(false);
   const editRef = useRef<HTMLTextAreaElement>(null);
 
   const isDeleted = !!message.deletedAt;
@@ -110,7 +116,11 @@ export default function MessageBubble({ message, previousMessage, onEdit, onDele
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginBottom: 2, padding: '1px var(--space-4)', animation: 'fadeIn 150ms ease' }}>
+    <div
+      style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginBottom: 2, padding: '1px var(--space-4)', animation: 'fadeIn 150ms ease', position: 'relative' }}
+      onMouseEnter={() => !isDeleted && setShowReactionPicker(true)}
+      onMouseLeave={() => setShowReactionPicker(false)}
+    >
       {showSenderLabel && (
         <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--accent)', fontWeight: 600, marginBottom: 2, marginLeft: 4 }}>
           {message.sender.displayName}
@@ -151,6 +161,18 @@ export default function MessageBubble({ message, previousMessage, onEdit, onDele
           {isMine && !isDeleted && <ReadReceipt msg={message} />}
         </div>
       </div>
+
+      {/* Reaction picker on hover */}
+      {showReactionPicker && onReact && (
+        <div style={{ position: 'absolute', [isMine ? 'right' : 'left']: 'var(--space-4)', top: -8, zIndex: 10 }}>
+          <ReactionPicker onSelect={(emoji) => { onReact(message.id, emoji); setShowReactionPicker(false); }} />
+        </div>
+      )}
+
+      {/* Reactions beneath bubble */}
+      {reactions.length > 0 && onReact && (
+        <ReactionBar reactions={reactions} onToggle={(emoji) => onReact(message.id, emoji)} />
+      )}
 
       {menu && (
         <ActionMenu

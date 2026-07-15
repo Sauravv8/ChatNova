@@ -16,6 +16,7 @@ import authRouter from './routes/auth.js';
 import usersRouter from './routes/users.js';
 import conversationsRouter from './routes/conversations.js';
 import messagesRouter from './routes/messages.js';
+import groupsRouter from './routes/groups.js';
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -70,6 +71,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/conversations', conversationsRouter);
 app.use('/api/messages', messagesRouter);
+app.use('/api/groups', groupsRouter);
 
 // ── 404 + Error Handlers ─────────────────────────────────────────────────────
 app.use(notFoundHandler);

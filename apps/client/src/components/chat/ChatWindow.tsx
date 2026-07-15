@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { ChatMessage } from '../../hooks/useMessages';
+import type { ReactionSummary } from '@chatsphere/shared';
 import MessageBubble from './MessageBubble';
 
 interface ChatWindowProps {
@@ -12,6 +13,8 @@ interface ChatWindowProps {
   onReply: (msg: ChatMessage) => void;
   onRead: (id: string) => void;
   typingUsers: { userId: string; displayName: string }[];
+  reactionsMap?: Record<string, ReactionSummary[]>;
+  onReact?: (messageId: string, emoji: string) => void;
 }
 
 // ─── Date separator ────────────────────────────────────────────────────────────
@@ -58,7 +61,7 @@ function TypingIndicator({ users }: { users: { displayName: string }[] }): React
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
-export default function ChatWindow({ messages, isLoading, hasMore, onLoadMore, onEdit, onDelete, onReply, onRead, typingUsers }: ChatWindowProps): React.ReactElement {
+export default function ChatWindow({ messages, isLoading, hasMore, onLoadMore, onEdit, onDelete, onReply, onRead, typingUsers, reactionsMap = {}, onReact }: ChatWindowProps): React.ReactElement {
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
@@ -142,6 +145,8 @@ export default function ChatWindow({ messages, isLoading, hasMore, onLoadMore, o
               onEdit={onEdit}
               onDelete={onDelete}
               onReply={onReply}
+              reactions={reactionsMap[msg.id] ?? []}
+              onReact={onReact}
             />
           ))}
         </React.Fragment>

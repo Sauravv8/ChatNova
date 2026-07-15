@@ -13,12 +13,27 @@ import Composer from '../components/chat/Composer';
 import type { ChatMessage } from '../hooks/useMessages';
 import type { ConversationPreview } from '../hooks/useConversations';
 
+// Lazy-loaded panels
+const GroupInfoPanel = React.lazy(() => import('../components/chat/GroupInfoPanel'));
+const ThemePanel = React.lazy(() => import('../components/settings/ThemePanel'));
+
 // ─── Chat Header ──────────────────────────────────────────────────────────────
-function ChatHeader({ conv, isConnected }: { conv: ConversationPreview | undefined; isConnected: boolean }): React.ReactElement {
+function ChatHeader({
+  conv,
+  isConnected,
+  isGroup,
+  onToggleGroupInfo,
+  onOpenTheme,
+}: {
+  conv: ConversationPreview | undefined;
+  isConnected: boolean;
+  isGroup: boolean;
+  onToggleGroupInfo: () => void;
+  onOpenTheme: () => void;
+}): React.ReactElement {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
-  const { theme, setTheme } = useUIStore();
 
   const name = conv?.name ?? conv?.otherMember?.displayName ?? 'ChatSphere';
   const status = conv?.otherMember?.status;
@@ -35,12 +50,12 @@ function ChatHeader({ conv, isConnected }: { conv: ConversationPreview | undefin
         <>
           {avatarUrl
             ? <img src={avatarUrl} alt={name} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }} />
-            : <div style={{ width: 40, height: 40, borderRadius: '50%', background: `hsl(${hue},55%,52%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 16, flexShrink: 0 }}>{initials}</div>
+            : <div style={{ width: 40, height: 40, borderRadius: '50%', background: isGroup ? 'var(--accent)' : `hsl(${hue},55%,52%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 16, flexShrink: 0 }}>{isGroup ? '👥' : initials}</div>
           }
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: 1, minWidth: 0, cursor: isGroup ? 'pointer' : 'default' }} onClick={isGroup ? onToggleGroupInfo : undefined}>
             <p style={{ fontWeight: 600, color: 'var(--text-primary)', margin: 0, fontSize: 'var(--font-size-sm)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</p>
-            <p style={{ margin: 0, fontSize: 'var(--font-size-xs)', color: status === 'ONLINE' ? 'var(--accent)' : 'var(--text-muted)' }}>
-              {status === 'ONLINE' ? '● Online' : 'Offline'}
+            <p style={{ margin: 0, fontSize: 'var(--font-size-xs)', color: isGroup ? 'var(--text-muted)' : (status === 'ONLINE' ? 'var(--accent)' : 'var(--text-muted)') }}>
+              {isGroup ? 'Group · Tap for info' : (status === 'ONLINE' ? '● Online' : 'Offline')}
             </p>
           </div>
         </>
@@ -54,17 +69,27 @@ function ChatHeader({ conv, isConnected }: { conv: ConversationPreview | undefin
       )}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-        {/* Theme toggle */}
+        {/* Group info button */}
+        {isGroup && conv && (
+          <button
+            id="group-info-btn"
+            onClick={onToggleGroupInfo}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, padding: 6, borderRadius: 'var(--radius-sm)', color: 'var(--text-muted)', transition: 'color var(--transition-fast)' }}
+            title="Group info"
+            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent)')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
+          >ℹ️</button>
+        )}
+
+        {/* Theme / appearance */}
         <button
-          id="theme-toggle-btn"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'amoled' : 'dark')}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, padding: 6, borderRadius: 'var(--radius-sm)', color: 'var(--text-muted)', transition: 'color var(--transition-fast)' }}
-          title={`Theme: ${theme}`}
+          id="theme-settings-btn"
+          onClick={onOpenTheme}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, padding: 6, borderRadius: 'var(--radius-sm)', color: 'var(--text-muted)', transition: 'color var(--transition-fast)' }}
+          title="Appearance"
           onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent)')}
           onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
-        >
-          {theme === 'dark' || theme === 'amoled' ? '☀️' : '🌙'}
-        </button>
+        >🎨</button>
 
         {/* Logout */}
         <button
@@ -109,6 +134,8 @@ function ActiveChat({ conversationId }: { conversationId: string }): React.React
     editMessage,
     deleteMessage,
     markAsRead,
+    toggleReaction,
+    reactionsMap,
   } = useMessages(conversationId);
 
   const handleTypingStart = useCallback((): void => {
@@ -131,6 +158,8 @@ function ActiveChat({ conversationId }: { conversationId: string }): React.React
         onReply={setReplyTo}
         onRead={markAsRead}
         typingUsers={typingUsers}
+        reactionsMap={reactionsMap}
+        onReact={toggleReaction}
       />
       <Composer
         onSend={sendMessage}
@@ -152,11 +181,18 @@ export default function ChatPage(): React.ReactElement {
   const { data: conversations = [] } = useConversationList();
   const navigate = useNavigate();
 
+  const [showGroupInfo, setShowGroupInfo] = useState(false);
+  const [showThemePanel, setShowThemePanel] = useState(false);
+
   const activeConv = conversations.find((c) => c.id === conversationId);
+  const isGroup = activeConv?.type === 'GROUP';
 
   // Apply theme on mount
   const applyTheme = useUIStore((s) => s.applyTheme);
   useEffect(() => { applyTheme(); }, [applyTheme]);
+
+  // Close group info when switching conversations
+  useEffect(() => { setShowGroupInfo(false); }, [conversationId]);
 
   return (
     <div style={{ display: 'flex', height: '100dvh', overflow: 'hidden', background: 'var(--bg-app)' }}>
@@ -175,14 +211,36 @@ export default function ChatPage(): React.ReactElement {
 
       {/* Main area */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <ChatHeader conv={activeConv} isConnected={isConnected} />
+        <ChatHeader
+          conv={activeConv}
+          isConnected={isConnected}
+          isGroup={isGroup}
+          onToggleGroupInfo={() => setShowGroupInfo((p) => !p)}
+          onOpenTheme={() => setShowThemePanel(true)}
+        />
 
-        {conversationId ? (
-          <ActiveChat key={conversationId} conversationId={conversationId} />
-        ) : (
-          <EmptyState />
-        )}
+        <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+          {conversationId ? (
+            <ActiveChat key={conversationId} conversationId={conversationId} />
+          ) : (
+            <EmptyState />
+          )}
+
+          {/* Group info panel */}
+          {showGroupInfo && conversationId && isGroup && (
+            <React.Suspense fallback={null}>
+              <GroupInfoPanel groupId={conversationId} onClose={() => setShowGroupInfo(false)} />
+            </React.Suspense>
+          )}
+        </div>
       </div>
+
+      {/* Theme customization modal */}
+      {showThemePanel && (
+        <React.Suspense fallback={null}>
+          <ThemePanel onClose={() => setShowThemePanel(false)} />
+        </React.Suspense>
+      )}
     </div>
   );
 }

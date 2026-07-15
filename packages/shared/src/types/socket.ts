@@ -100,3 +100,25 @@ export interface TypingEvent {
   userId: string;
   displayName: string;
 }
+
+export interface ReactionSummary {
+  emoji: string;
+  count: number;
+  userIds: string[];
+}
+
+export interface ReactionAddedEvent {
+  messageId: string;
+  conversationId: string;
+  userId: string;
+  emoji: string;
+  reactions: ReactionSummary[];
+}
+
+export interface ReactionRemovedEvent {
+  messageId: string;
+  conversationId: string;
+  userId: string;
+  emoji: string;
+  reactions: ReactionSummary[];
+}
