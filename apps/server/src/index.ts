@@ -17,6 +17,8 @@ import usersRouter from './routes/users.js';
 import conversationsRouter from './routes/conversations.js';
 import messagesRouter from './routes/messages.js';
 import groupsRouter from './routes/groups.js';
+import uploadRouter from './routes/upload.js';
+import moderationRouter from './routes/moderation.js';
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -28,11 +30,14 @@ app.use(
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:', 'https://res.cloudinary.com'],
-        connectSrc: ["'self'", 'wss:', 'https:'],
+        imgSrc: ["'self'", 'data:', 'https://res.cloudinary.com', 'https://media.giphy.com', 'https://media0.giphy.com', 'https://media1.giphy.com', 'https://media2.giphy.com', 'https://media3.giphy.com', 'https://media4.giphy.com'],
+        mediaSrc: ["'self'", 'https://res.cloudinary.com', 'blob:'],
+        connectSrc: ["'self'", 'wss:', 'https:', 'blob:'],
+        frameAncestors: ["'none'"],
       },
     },
     crossOriginEmbedderPolicy: false,
+    referrerPolicy: { policy: 'same-origin' },
   }),
 );
 
@@ -72,6 +77,8 @@ app.use('/api/users', usersRouter);
 app.use('/api/conversations', conversationsRouter);
 app.use('/api/messages', messagesRouter);
 app.use('/api/groups', groupsRouter);
+app.use('/api/upload', uploadRouter);
+app.use('/api/moderation', moderationRouter);
 
 // ── 404 + Error Handlers ─────────────────────────────────────────────────────
 app.use(notFoundHandler);

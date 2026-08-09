@@ -16,6 +16,7 @@ import type { ConversationPreview } from '../hooks/useConversations';
 // Lazy-loaded panels
 const GroupInfoPanel = React.lazy(() => import('../components/chat/GroupInfoPanel'));
 const ThemePanel = React.lazy(() => import('../components/settings/ThemePanel'));
+const BlockUserDialog = React.lazy(() => import('../components/chat/BlockUserDialog'));
 
 // ─── Chat Header ──────────────────────────────────────────────────────────────
 function ChatHeader({
@@ -24,12 +25,14 @@ function ChatHeader({
   isGroup,
   onToggleGroupInfo,
   onOpenTheme,
+  onBlock,
 }: {
   conv: ConversationPreview | undefined;
   isConnected: boolean;
   isGroup: boolean;
   onToggleGroupInfo: () => void;
   onOpenTheme: () => void;
+  onBlock?: () => void;
 }): React.ReactElement {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
@@ -90,6 +93,18 @@ function ChatHeader({
           onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent)')}
           onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
         >🎨</button>
+
+        {/* Block user (DM only) */}
+        {!isGroup && conv && (
+          <button
+            id="block-user-btn"
+            onClick={onBlock}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, padding: 6, borderRadius: 'var(--radius-sm)', color: 'var(--text-muted)', transition: 'color var(--transition-fast)' }}
+            title="Block user"
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
+          >🚫</button>
+        )}
 
         {/* Logout */}
         <button
@@ -168,6 +183,7 @@ function ActiveChat({ conversationId }: { conversationId: string }): React.React
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         disabled={!socket}
+        conversationId={conversationId}
       />
     </div>
   );
@@ -183,9 +199,11 @@ export default function ChatPage(): React.ReactElement {
 
   const [showGroupInfo, setShowGroupInfo] = useState(false);
   const [showThemePanel, setShowThemePanel] = useState(false);
+  const [showBlockDialog, setShowBlockDialog] = useState(false);
 
   const activeConv = conversations.find((c) => c.id === conversationId);
   const isGroup = activeConv?.type === 'GROUP';
+  const otherUser = activeConv?.otherMember;
 
   // Apply theme on mount
   const applyTheme = useUIStore((s) => s.applyTheme);
@@ -217,6 +235,7 @@ export default function ChatPage(): React.ReactElement {
           isGroup={isGroup}
           onToggleGroupInfo={() => setShowGroupInfo((p) => !p)}
           onOpenTheme={() => setShowThemePanel(true)}
+          onBlock={() => setShowBlockDialog(true)}
         />
 
         <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
@@ -239,6 +258,21 @@ export default function ChatPage(): React.ReactElement {
       {showThemePanel && (
         <React.Suspense fallback={null}>
           <ThemePanel onClose={() => setShowThemePanel(false)} />
+        </React.Suspense>
+      )}
+      {/* Block user dialog */}
+      {showBlockDialog && otherUser && (
+        <React.Suspense fallback={null}>
+          <BlockUserDialog
+            userName={otherUser.displayName}
+            onConfirm={async () => {
+              try {
+                const { apiClient } = await import('../lib/apiClient');
+                await apiClient.post(`/moderation/users/${otherUser.id}/block`);
+              } finally { setShowBlockDialog(false); }
+            }}
+            onCancel={() => setShowBlockDialog(false)}
+          />
         </React.Suspense>
       )}
     </div>

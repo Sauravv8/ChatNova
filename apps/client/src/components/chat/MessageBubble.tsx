@@ -4,6 +4,9 @@ import { useAuthStore } from '../../store/authStore';
 import type { ReactionSummary } from '@chatsphere/shared';
 import ReactionBar from './ReactionBar';
 import ReactionPicker from './ReactionPicker';
+import MediaRenderer from './MediaRenderer';
+import type { Attachment } from './MediaRenderer';
+import DOMPurify from 'dompurify';
 
 // ─── Read receipt icon ────────────────────────────────────────────────────────
 
@@ -72,9 +75,10 @@ interface MessageBubbleProps {
   onReply: (msg: ChatMessage) => void;
   reactions?: ReactionSummary[];
   onReact?: (messageId: string, emoji: string) => void;
+  attachments?: Attachment[];
 }
 
-export default function MessageBubble({ message, previousMessage, onEdit, onDelete, onReply, reactions = [], onReact }: MessageBubbleProps): React.ReactElement {
+export default function MessageBubble({ message, previousMessage, onEdit, onDelete, onReply, reactions = [], onReact, attachments = [] }: MessageBubbleProps): React.ReactElement {
   const currentUserId = useAuthStore((s) => s.user?.id);
   const isMine = message.senderId === currentUserId;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -147,7 +151,16 @@ export default function MessageBubble({ message, previousMessage, onEdit, onDele
             </div>
           </div>
         ) : (
-          <span>{message.content}</span>
+          <>
+            {/* Media content for non-text messages */}
+            {message.type !== 'TEXT' && (
+              <MediaRenderer type={message.type} attachments={attachments} content={message.content} />
+            )}
+            {/* Text content — sanitized with DOMPurify */}
+            {message.type === 'TEXT' && message.content && (
+              <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(message.content, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }) }} />
+            )}
+          </>
         )}
 
         {/* Timestamp + receipt */}
